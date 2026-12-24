@@ -10,6 +10,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.example.data.SafeFirebase
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -58,7 +59,12 @@ fun attemptAutoSignIn(
     scope: CoroutineScope,
     serverClientId: String? = null,
 ) {
-    if (Firebase.auth.currentUser != null) {
+    val auth = SafeFirebase.getAuthOrNull(context) ?: run {
+        Log.w("Auth", "Skipping auto sign-in: Firebase is not initialized.")
+        onUnauthenticated()
+        return
+    }
+    if (auth.currentUser != null) {
         onAuthSuccess()
         return
     }
@@ -85,7 +91,7 @@ fun attemptAutoSignIn(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
                 onUnauthenticated()
@@ -111,6 +117,10 @@ fun onGoogleSignInClicked(
         onAuthError("Unable to launch Google Sign-In without an Activity context.")
         return
     }
+    val auth = SafeFirebase.getAuthOrNull(context) ?: run {
+        onAuthError("Firebase is not configured in this build (missing google-services.json). Add google-services.json to enable Google Sign-In.")
+        return
+    }
     val clientId = resolveWebClientId(context, serverClientId) ?: run {
         onAuthError("Google Sign-In configuration missing (default_web_client_id not found). Add google-services.json to enable cloud sign-in.")
         return
@@ -125,7 +135,7 @@ fun onGoogleSignInClicked(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
                 onAuthError("Unexpected credential type returned.")
@@ -146,6 +156,7 @@ fun performSignOut(
     credentialManager: CredentialManager,
     scope: CoroutineScope,
     onSignOutComplete: () -> Unit = {},
+    context: Context? = null,
 ) {
     scope.launch {
         withContext(NonCancellable) {
@@ -154,7 +165,12 @@ fun performSignOut(
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
-                Firebase.auth.signOut()
+                val auth = if (context != null) {
+                    SafeFirebase.getAuthOrNull(context)
+                } else {
+                    runCatching { Firebase.auth }.getOrNull()
+                }
+                auth?.signOut()
                 onSignOutComplete()
             }
         }

@@ -66,6 +66,7 @@ import com.example.auth.AuthScreen
 import com.example.auth.performSignOut
 import com.example.data.FamilyHisabRepository
 import com.example.data.PinSecurityManager
+import com.example.data.SafeFirebase
 import com.example.model.AppStrings
 import com.example.model.FamilyMember
 import com.example.model.LedgerCategory
@@ -97,10 +98,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.UdhaarScreen
 import com.example.ui.theme.FamilyHisabTheme
 import com.example.viewmodel.FamilyHisabViewModel
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 private enum class MainTab { HOME, INCOME, EXPENSES, UDHAAR, MORE }
@@ -109,6 +107,7 @@ private enum class MoreSubScreen { HUB, SAVINGS, REPORTS, IMPORT_EXPORT, MEMBERS
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SafeFirebase.ensureInitialized(this)
         enableEdgeToEdge()
         setContent {
             FamilyHisabRoot()
@@ -118,39 +117,59 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun FamilyHisabRoot() {
-    val auth = remember { Firebase.auth }
-    var currentUser by remember { mutableStateOf(auth.currentUser) }
+    val context = LocalContext.current
+    val auth = remember(context) { SafeFirebase.getAuthOrNull(context) }
+    var currentUser by remember(auth) { mutableStateOf(auth?.currentUser) }
 
     DisposableEffect(auth) {
-        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            currentUser = firebaseAuth.currentUser
+        val firebaseAuth = auth ?: return@DisposableEffect onDispose {}
+        val listener = FirebaseAuth.AuthStateListener { updatedAuth ->
+            currentUser = updatedAuth.currentUser
         }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
+        firebaseAuth.addAuthStateListener(listener)
+        onDispose { firebaseAuth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
     if (user == null) {
         FamilyHisabTheme(themeMode = "SYSTEM", languageCode = "hi") {
-            AuthScreen(onAuthSuccess = { currentUser = auth.currentUser })
+            AuthScreen(
+                onAuthSuccess = { currentUser = auth?.currentUser },
+                firebaseAvailable = auth != null,
+            )
         }
     } else {
-        key(user.uid) {
-            val viewModel: FamilyHisabViewModel = viewModel(
-                key = user.uid,
-                factory = viewModelFactory {
-                    initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY])
-                        val dbId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(dbId)
-                        FamilyHisabViewModel(
-                            repository = FamilyHisabRepository(db),
-                            currentUserId = user.uid,
-                        )
-                    }
-                },
-            )
-            AuthenticatedAppShell(viewModel = viewModel)
+        val dbId = remember(context) {
+            runCatching { context.getString(R.string.firestore_database_id) }.getOrDefault("")
+        }
+        val db = remember(context, dbId, user.uid) {
+            SafeFirebase.getFirestoreOrNull(context, dbId)
+        }
+        if (db == null) {
+            FamilyHisabTheme(themeMode = "SYSTEM", languageCode = "hi") {
+                AuthScreen(
+                    onAuthSuccess = { currentUser = auth?.currentUser },
+                    firebaseAvailable = false,
+                )
+            }
+        } else {
+            key(user.uid) {
+                val viewModel: FamilyHisabViewModel = viewModel(
+                    key = user.uid,
+                    factory = viewModelFactory {
+                        initializer {
+                            val app = checkNotNull(this[APPLICATION_KEY])
+                            val safeDb = SafeFirebase.getFirestoreOrNull(app, dbId) ?: db
+                            val safeAuth = SafeFirebase.getAuthOrNull(app) ?: auth
+                            FamilyHisabViewModel(
+                                repository = FamilyHisabRepository(db = safeDb, auth = safeAuth),
+                                currentUserId = user.uid,
+                            )
+                        }
+                    },
+                )
+                AuthenticatedAppShell(viewModel = viewModel)
+            }
         }
     }
 }
@@ -393,7 +412,7 @@ private fun AuthenticatedAppShell(viewModel: FamilyHisabViewModel) {
                                     onOpenPaymentMethods = { moreSub = MoreSubScreen.PAYMENTS },
                                     onOpenSettings = { moreSub = MoreSubScreen.SETTINGS },
                                     onOpenHindiGuide = { moreSub = MoreSubScreen.GUIDE },
-                                    onSignOut = { performSignOut(credentialManager, scope) },
+                                    onSignOut = { performSignOut(credentialManager, scope, context = context) },
                                 )
                                 MoreSubScreen.SAVINGS -> SavingsScreen(
                                     state = state,

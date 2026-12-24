@@ -62,6 +62,7 @@ import com.example.R
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
+    firebaseAvailable: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -69,14 +70,16 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
-            scope = scope,
-        )
+    LaunchedEffect(firebaseAvailable) {
+        if (firebaseAvailable) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {},
+                scope = scope,
+            )
+        }
     }
 
     val previewPainter = if (LocalInspectionMode.current) {
@@ -193,7 +196,12 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (errorMessage != null) {
+            val displayedError = errorMessage ?: if (!firebaseAvailable) {
+                "Firebase is not configured in this build (google-services.json missing). Add google-services.json to enable Google Sign-In and cloud sync."
+            } else {
+                null
+            }
+            if (displayedError != null) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
@@ -202,7 +210,7 @@ fun AuthScreen(
                         .padding(bottom = 12.dp),
                 ) {
                     Text(
-                        text = errorMessage ?: "",
+                        text = displayedError,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(12.dp),

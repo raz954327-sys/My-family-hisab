@@ -34,29 +34,41 @@ import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
 class FamilyHisabRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth,
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull(),
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        db = SafeFirebase.getFirestoreOrNull(
+            context.applicationContext,
+            runCatching {
+                context.applicationContext.getString(R.string.firestore_database_id)
+            }.getOrDefault(""),
+        ),
+        auth = SafeFirebase.getAuthOrNull(context.applicationContext),
     )
 
+    private fun requireDb(): FirebaseFirestore =
+        db ?: throw IllegalStateException("Cloud database is unavailable (Firebase is not configured).")
+
     private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         if (uid.isNullOrBlank()) {
             throw IllegalStateException("User must be signed in with Google before accessing cloud ledger.")
         }
         return uid
     }
 
-    private fun userDoc(uid: String) = db.collection("users").document(uid)
+    private fun userDoc(uid: String) = requireDb().collection("users").document(uid)
 
     private fun <T> observeSubcollection(
         collection: String,
         clazz: Class<T>,
     ): Flow<List<T>> = flow {
+        val firebaseAuth = auth
+        if (db == null || firebaseAuth == null) {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "users/$uid/$collection"
         emitAll(
@@ -70,7 +82,7 @@ class FamilyHisabRepository(
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     if (fsError == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
+                    if (firebaseAuth.currentUser?.uid == uid) {
                         handleFirestoreError(fsError ?: error, OperationType.LIST, path)
                     }
                     throw error
@@ -79,6 +91,11 @@ class FamilyHisabRepository(
     }
 
     fun observeProfile(): Flow<UserProfile?> = flow {
+        val firebaseAuth = auth
+        if (db == null || firebaseAuth == null) {
+            emit(null)
+            return@flow
+        }
         val uid = requireUserId()
         val path = "users/$uid"
         emitAll(
@@ -94,7 +111,7 @@ class FamilyHisabRepository(
                         .filterIsInstance<FirebaseFirestoreException>()
                         .firstOrNull()
                     if (fsError == null && error is CancellationException) throw error
-                    if (auth.currentUser?.uid == uid) {
+                    if (firebaseAuth.currentUser?.uid == uid) {
                         handleFirestoreError(fsError ?: error, OperationType.GET, path)
                     }
                     throw error
@@ -118,7 +135,7 @@ class FamilyHisabRepository(
         var path = "users"
         return try {
             val uid = requireUserId()
-            val user = auth.currentUser
+            val user = auth?.currentUser
             path = "users/$uid"
             val profileSnap = userDoc(uid).get().await()
             val alreadySeeded = profileSnap.exists() && (profileSnap.getBoolean("seededDefaults") == true)
@@ -245,7 +262,7 @@ class FamilyHisabRepository(
 
         // Commit in chunks of 400 (Firestore batch limit is 500)
         batchOps.chunked(400).forEach { chunk ->
-            val batch = db.batch()
+            val batch = requireDb().batch()
             for ((ref, data) in chunk) {
                 batch.set(ref, data, SetOptions.merge())
             }
@@ -325,7 +342,7 @@ class FamilyHisabRepository(
             path = "users/$uid/transactions"
             var count = 0
             rows.chunked(400).forEach { chunk ->
-                val batch = db.batch()
+                val batch = requireDb().batch()
                 for (tx in chunk) {
                     val id = "imp_${UUID.randomUUID().toString().replace("-", "").take(16)}"
                     val ref = userDoc(uid).collection("transactions").document(id)
@@ -632,7 +649,7 @@ class FamilyHisabRepository(
             val loanRef = userDoc(uid).collection("loans").document(loan.id)
             path = loanRef.path
 
-            val batch = db.batch()
+            val batch = requireDb().batch()
             batch.set(
                 repRef,
                 mapOf(
@@ -670,7 +687,7 @@ class FamilyHisabRepository(
             val id = "bk_${UUID.randomUUID().toString().replace("-", "").take(14)}"
             val ref = userDoc(uid).collection("backups").document(id)
             path = ref.path
-            val batch = db.batch()
+            val batch = requireDb().batch()
             batch.set(
                 ref,
                 mapOf(
