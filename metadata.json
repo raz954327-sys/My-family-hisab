@@ -1,0 +1,6 @@
+{
+  "name": "My Family Hisab",
+  "description": "Complete family finance, income, expense, savings, and loan management app with multilingual support, offline-first storage, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

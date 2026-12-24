@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Family finance app settings and owner profile metadata. Clients must submit FieldValue.serverTimestamp() for timestamps.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "appName": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "currencySymbol": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "country": { "type": "string" },
+        "openingBalance": { "type": "number" },
+        "ownerEmail": { "type": "string" },
+        "reminderTemplate": { "type": "string" },
+        "autoLockSeconds": { "type": "integer" },
+        "biometricEnabled": { "type": "boolean" },
+        "lockOnStart": { "type": "boolean" },
+        "lastBackupAt": { "type": "integer" },
+        "seededDefaults": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["appName", "currencyCode", "currencySymbol", "languageCode", "createdAt", "updatedAt"]
+    },
+    "LedgerGroup": {
+      "title": "LedgerGroup",
+      "description": "Income or Expense family group.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "kind": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "nameHi": { "type": "string" },
+        "nameUr": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "builtIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "kind", "createdAt", "updatedAt"]
+    },
+    "LedgerCategory": {
+      "title": "LedgerCategory",
+      "description": "Category belonging to an Income or Expense group.",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "name": { "type": "string" },
+        "nameHi": { "type": "string" },
+        "nameUr": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "builtIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["groupId", "kind", "name", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Family account member and role permissions.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "relation": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "MEMBER", "VIEWER"] },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "canAddTransactions": { "type": "boolean" },
+        "canEditTransactions": { "type": "boolean" },
+        "canViewReports": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "createdAt", "updatedAt"]
+    },
+    "PaymentMethodItem": {
+      "title": "PaymentMethodItem",
+      "description": "Configured payment method.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "builtIn": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Income or Expense ledger transaction.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
+        "groupId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "memberId": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateIso": { "type": "string" },
+        "description": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "notes": { "type": "string" },
+        "attachmentUri": { "type": "string" },
+        "imported": { "type": "boolean" },
+        "importSource": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "groupId", "categoryId", "amount", "dateIso", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Savings account or goal tracked separately from spendable cash.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "targetAmount": { "type": "number" },
+        "targetDateIso": { "type": "string" },
+        "notes": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "builtIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "targetAmount", "createdAt", "updatedAt"]
+    },
+    "SavingsEntry": {
+      "title": "SavingsEntry",
+      "description": "Transfer between spendable balance and a savings goal.",
+      "type": "object",
+      "properties": {
+        "goalId": { "type": "string" },
+        "direction": { "type": "string", "enum": ["DEPOSIT", "WITHDRAW"] },
+        "amount": { "type": "number" },
+        "dateIso": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["goalId", "direction", "amount", "dateIso", "createdAt", "updatedAt"]
+    },
+    "LoanRecord": {
+      "title": "LoanRecord",
+      "description": "Udhaar & Len-Den record for money lent or borrowed.",
+      "type": "object",
+      "properties": {
+        "direction": { "type": "string", "enum": ["LENT", "BORROWED"] },
+        "personName": { "type": "string" },
+        "phone": { "type": "string" },
+        "amount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dateIso": { "type": "string" },
+        "dueDateIso": { "type": "string" },
+        "reminderDateIso": { "type": "string" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PARTIAL", "PAID"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["direction", "personName", "amount", "paidAmount", "dateIso", "status", "createdAt", "updatedAt"]
+    },
+    "LoanRepayment": {
+      "title": "LoanRepayment",
+      "description": "Partial or full repayment linked to a loan record.",
+      "type": "object",
+      "properties": {
+        "loanId": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateIso": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["loanId", "amount", "dateIso", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "BackupLog": {
+      "title": "BackupLog",
+      "description": "Backup history entry.",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "kind": { "type": "string", "enum": ["CLOUD_SYNC", "LOCAL_JSON", "RESTORE", "CSV_EXPORT", "XLSX_EXPORT", "PDF_EXPORT"] },
+        "recordCount": { "type": "integer" },
+        "totalSizeBytes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "kind", "recordCount", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user settings and owner profile"
+    },
+    "/users/{userId}/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/LedgerGroup" },
+      "description": "Income and expense groups"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/LedgerCategory" },
+      "description": "Categories within groups"
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family members and roles"
+    },
+    "/users/{userId}/paymentMethods/{methodId}": {
+      "schema": { "$ref": "#/entities/PaymentMethodItem" },
+      "description": "Payment methods"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "All income and expense transactions"
+    },
+    "/users/{userId}/savingsGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Savings accounts and goals"
+    },
+    "/users/{userId}/savingsEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/SavingsEntry" },
+      "description": "Savings deposit and withdrawal history"
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanRecord" },
+      "description": "Udhaar & Len-Den records"
+    },
+    "/users/{userId}/loanRepayments/{repaymentId}": {
+      "schema": { "$ref": "#/entities/LoanRepayment" },
+      "description": "Repayment entries for loans"
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupLog" },
+      "description": "Backup and export history logs"
+    }
+  }
+}
