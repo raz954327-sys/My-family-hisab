@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "721608069338",
+    "project_id": "hidden-copilot-zm2sj",
+    "storage_bucket": "hidden-copilot-zm2sj.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:721608069338:android:fe9d86a11a2fdbaced15e3",
+        "android_client_info": {
+          "package_name": "com.aistudio.familyhisab.mfxkqp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "721608069338-2759t21rfnca67uchgd7gpo2fb2lu01v.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDStxTxUaiF3wxGnOqg2ouoxMZCwLp6s0s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "721608069338-2759t21rfnca67uchgd7gpo2fb2lu01v.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
