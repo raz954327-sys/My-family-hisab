@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.SafeFirebase
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuthScreen(
@@ -69,22 +71,39 @@ fun AuthScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var hasNavigated by remember { mutableStateOf(false) }
 
-    LaunchedEffect(firebaseAvailable) {
-        if (firebaseAvailable) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = onAuthSuccess,
-                onUnauthenticated = {},
-                scope = scope,
-            )
+    fun triggerSuccessOnce() {
+        if (!hasNavigated) {
+            hasNavigated = true
+            isLoading = false
+            errorMessage = null
+            onAuthSuccess()
+        }
+    }
+
+    // Agar Firebase Auth mein user pehle se signed-in hai to seedha aage le jaaye
+    DisposableEffect(firebaseAvailable) {
+        val auth = if (firebaseAvailable) SafeFirebase.getAuthOrNull(context) else null
+        if (auth?.currentUser != null) {
+            triggerSuccessOnce()
+        }
+        val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { fbAuth ->
+            if (fbAuth.currentUser != null) {
+                triggerSuccessOnce()
+            }
+        }
+        auth?.addAuthStateListener(listener)
+        onDispose {
+            auth?.removeAuthStateListener(listener)
         }
     }
 
     val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.hisab_auth_banner_1798146500894)
-    } else null
+        painterResource(R.drawable.hisab_banner)
+    } else {
+        null
+    }
 
     Box(
         modifier = Modifier
@@ -92,9 +111,9 @@ fun AuthScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                         MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.surface,
                     )
                 )
             )
@@ -107,27 +126,27 @@ fun AuthScreen(
                 .fillMaxSize()
                 .widthIn(max = 520.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 tonalElevation = 4.dp,
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(72.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.AccountBalanceWallet,
-                        contentDescription = "My Family Hisab",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(34.dp),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp),
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "My Family Hisab",
@@ -136,85 +155,87 @@ fun AuthScreen(
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
             )
+
             Text(
-                text = "आपका पूरा पारिवारिक हिसाब-किताब",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                text = "आपका पूरा पारिवारिक हिसाब, उधार और बचत — क्लाउड के साथ सुरक्षित",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(),
+                elevation = CardDefaults.cardElevation(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 AsyncImage(
-                    model = R.drawable.hisab_auth_banner_1798146500894,
-                    contentDescription = "Family financial harmony illustration",
+                    model = R.drawable.hisab_banner,
+                    contentDescription = null,
                     placeholder = previewPainter,
                     error = previewPainter,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(24.dp)),
+                        .clip(RoundedCornerShape(16.dp)),
                 )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                 tonalElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     FeatureRow(
                         icon = Icons.Rounded.CloudDone,
-                        title = "क्लाउड बैकअप और ऑफलाइन मोड",
-                        subtitle = "Offline entry with automatic secure cloud sync",
+                        title = "क्लाउड बैकअप और सिंक",
+                        subtitle = "Offline + Cloud दोनों साथ में",
                     )
                     FeatureRow(
                         icon = Icons.Rounded.Translate,
-                        title = "हिन्दी, اردو, English + 12 भाषाएँ",
-                        subtitle = "Proper Urdu & Arabic RTL layout included",
+                        title = "हिन्दी, उर्दू और English",
+                        subtitle = "Proper family ledger reports",
                     )
                     FeatureRow(
                         icon = Icons.Rounded.Lock,
-                        title = "निजी और सुरक्षित खाता",
-                        subtitle = "Separate savings, loans, PIN lock & biometric support",
+                        title = "निजी और सुरक्षित",
+                        subtitle = "Separate groups, Udhar & PIN",
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             val displayedError = errorMessage ?: if (!firebaseAvailable) {
-                "Firebase is not configured in this build (google-services.json missing). Add google-services.json to enable Google Sign-In and cloud sync."
+                "Firebase is not configured"
             } else {
                 null
             }
+
             if (displayedError != null) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                    color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
                 ) {
                     Text(
                         text = displayedError,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp),
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
             }
@@ -223,23 +244,26 @@ fun AuthScreen(
                 onClick = {
                     isLoading = true
                     errorMessage = null
-                    onGoogleSignInClicked(
-                        context = context,
-                        credentialManager = credentialManager,
-                        onAuthSuccess = {
-                            isLoading = false
-                            onAuthSuccess()
-                        },
-                        onAuthError = { msg ->
-                            isLoading = false
-                            errorMessage = msg
-                        },
-                        scope = scope,
-                        onAuthCancelled = { isLoading = false },
-                    )
+                    scope.launch {
+                        onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            onAuthSuccess = {
+                                triggerSuccessOnce()
+                            },
+                            onAuthError = { msg ->
+                                isLoading = false
+                                errorMessage = msg
+                            },
+                            scope = scope,
+                            onAuthCancelled = {
+                                isLoading = false
+                            },
+                        )
+                    }
                 },
                 enabled = !isLoading,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -247,7 +271,7 @@ fun AuthScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .testTag("google_sign_in_button"),
+                    .testTag("google_sign_in"),
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
@@ -256,10 +280,13 @@ fun AuthScreen(
                         strokeWidth = 2.5.dp,
                     )
                 } else {
-                    Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.Login,
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Sign in with Google • आगे बढ़ें",
+                        text = "Sign in with Google",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -270,11 +297,15 @@ fun AuthScreen(
 }
 
 @Composable
-private fun FeatureRow(icon: ImageVector, title: String, subtitle: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+private fun FeatureRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
             modifier = Modifier.size(40.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -286,11 +317,12 @@ private fun FeatureRow(icon: ImageVector, title: String, subtitle: String) {
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
